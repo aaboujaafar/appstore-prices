@@ -1,0 +1,64 @@
+:root {
+  --bg: #06060b;
+  --surface: #0e0e16;
+  --surface-2: #16161f;
+  --surface-3: #1e1e2a;
+  --border: #252535;
+  --border-hover: #3a3a50;
+  --text: #eaeaf2;
+  --text-secondary: #9494b0;
+  --text-muted: #5e5e78;
+  --accent: #22d89e;
+  --accent-dim: rgba(34, 216, 158, 0.1);
+  --accent-glow: rgba(34, 216, 158, 0.2);
+  --accent-strong: rgba(34, 216, 158, 0.35);
+  --red: #f06070;
+  --orange: #f0a040;
+  --blue: #5088ff;
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Outfit', sans-serif;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent-strong);
+  color: var(--bg);
+}
+
+input:focus, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.8; }
+}
