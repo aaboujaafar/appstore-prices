@@ -13,7 +13,7 @@
           <span class="gradient-text">Explorer</span>
         </h1>
         <p class="subtitle">
-          Entre l'ID d'une app pour comparer son prix dans tous les pays
+          Entre l'ID d'une app pour comparer ses prix dans tous les pays
         </p>
       </header>
 
@@ -59,7 +59,7 @@
       <Transition name="fade">
         <div v-if="loading" class="loading-section">
           <div class="loading-spinner"></div>
-          <p class="loading-text">Interrogation de 155 pays...</p>
+          <p class="loading-text">{{ activeTab === 'prices' ? 'Interrogation de 155 pays...' : 'Récupération des achats intégrés...' }}</p>
           <p class="loading-sub">Cela peut prendre quelques secondes</p>
           <div class="shimmer-bar"><div class="shimmer-fill"></div></div>
         </div>
@@ -67,92 +67,188 @@
 
       <!-- Results -->
       <Transition name="slide-up">
-        <div v-if="data && !loading" class="results">
+        <div v-if="(data || iapData) && !loading" class="results">
           <!-- App Info Card -->
           <div class="app-card">
-            <img :src="data.appInfo.icon" :alt="data.appInfo.name" class="app-icon" />
+            <img :src="currentAppInfo.icon" :alt="currentAppInfo.name" class="app-icon" />
             <div class="app-details">
-              <h2 class="app-name">{{ data.appInfo.name }}</h2>
-              <p class="app-meta">{{ data.appInfo.seller }} · {{ data.appInfo.genre }}</p>
+              <h2 class="app-name">{{ currentAppInfo.name }}</h2>
+              <p class="app-meta">{{ currentAppInfo.seller }} · {{ currentAppInfo.genre }}</p>
             </div>
-            <a v-if="data.appInfo.url" :href="data.appInfo.url" target="_blank" class="app-link">
+            <a v-if="currentAppInfo.url" :href="currentAppInfo.url" target="_blank" class="app-link">
               Voir sur l'App Store →
             </a>
           </div>
 
-          <!-- Stats -->
-          <div class="stats-row">
-            <div class="stat">
-              <span class="stat-label">Moins cher</span>
-              <span class="stat-value green">{{ cheapestDisplay }}</span>
-            </div>
-            <div class="stat">
-              <span class="stat-label">Plus cher</span>
-              <span class="stat-value red">{{ expensiveDisplay }}</span>
-            </div>
-            <div class="stat">
-              <span class="stat-label">Disponible dans</span>
-              <span class="stat-value blue">{{ data.results.length }} pays</span>
-            </div>
-            <div class="stat">
-              <span class="stat-label">Gratuit dans</span>
-              <span class="stat-value orange">{{ freeCount }} pays</span>
-            </div>
-          </div>
-
-          <!-- Toolbar -->
-          <div class="toolbar">
-            <div class="sort-buttons">
-              <button
-                v-for="s in sorts"
-                :key="s.value"
-                @click="sortBy = s.value"
-                :class="['sort-btn', { active: sortBy === s.value }]"
-              >
-                {{ s.label }}
-              </button>
-            </div>
-            <input
-              v-model="filterText"
-              class="filter-input"
-              placeholder="Filtrer un pays..."
-            />
-          </div>
-
-          <!-- Price Grid -->
-          <TransitionGroup name="list" tag="div" class="price-grid">
-            <div
-              v-for="(item, i) in sortedResults"
-              :key="item.code"
-              :class="['price-card', {
-                cheapest: item.isCheapest,
-                expensive: item.isMostExpensive
-              }]"
-              :style="{ '--delay': Math.min(i * 15, 500) + 'ms' }"
+          <!-- Tab Switcher -->
+          <div class="tab-bar">
+            <button
+              @click="activeTab = 'prices'"
+              :class="['tab-btn', { active: activeTab === 'prices' }]"
             >
-              <div class="card-left">
-                <span class="card-flag">{{ item.flag }}</span>
-                <div>
-                  <div class="card-country">{{ item.name }}</div>
-                  <div class="card-code">{{ item.code }}</div>
+              Prix de l'app
+            </button>
+            <button
+              @click="switchToIap"
+              :class="['tab-btn', { active: activeTab === 'iap' }]"
+            >
+              Achats intégrés
+              <span v-if="iapLoading" class="tab-spinner"></span>
+            </button>
+          </div>
+
+          <!-- === PRICES TAB === -->
+          <template v-if="activeTab === 'prices' && data">
+            <!-- Stats -->
+            <div class="stats-row">
+              <div class="stat">
+                <span class="stat-label">Moins cher</span>
+                <span class="stat-value green">{{ cheapestDisplay }}</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Plus cher</span>
+                <span class="stat-value red">{{ expensiveDisplay }}</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Disponible dans</span>
+                <span class="stat-value blue">{{ data.results.length }} pays</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Gratuit dans</span>
+                <span class="stat-value orange">{{ freeCount }} pays</span>
+              </div>
+            </div>
+
+            <!-- Toolbar -->
+            <div class="toolbar">
+              <div class="sort-buttons">
+                <button
+                  v-for="s in sorts"
+                  :key="s.value"
+                  @click="sortBy = s.value"
+                  :class="['sort-btn', { active: sortBy === s.value }]"
+                >
+                  {{ s.label }}
+                </button>
+              </div>
+              <input
+                v-model="filterText"
+                class="filter-input"
+                placeholder="Filtrer un pays..."
+              />
+            </div>
+
+            <!-- Price Grid -->
+            <TransitionGroup name="list" tag="div" class="price-grid">
+              <div
+                v-for="(item, i) in sortedResults"
+                :key="item.code"
+                :class="['price-card', {
+                  cheapest: item.isCheapest,
+                  expensive: item.isMostExpensive
+                }]"
+                :style="{ '--delay': Math.min(i * 15, 500) + 'ms' }"
+              >
+                <div class="card-left">
+                  <span class="card-flag">{{ item.flag }}</span>
+                  <div>
+                    <div class="card-country">{{ item.name }}</div>
+                    <div class="card-code">{{ item.code }}</div>
+                  </div>
+                </div>
+                <div class="card-right">
+                  <template v-if="item.price === 0">
+                    <span class="free-tag">GRATUIT</span>
+                  </template>
+                  <template v-else>
+                    <div class="card-price">{{ item.formattedPrice }}</div>
+                    <div class="card-currency">{{ item.currency }}</div>
+                  </template>
                 </div>
               </div>
-              <div class="card-right">
-                <template v-if="item.price === 0">
-                  <span class="free-tag">GRATUIT</span>
-                </template>
-                <template v-else>
-                  <div class="card-price">{{ item.formattedPrice }}</div>
-                  <div class="card-currency">{{ item.currency }}</div>
-                </template>
-              </div>
+            </TransitionGroup>
+          </template>
+
+          <!-- === IAP TAB === -->
+          <template v-if="activeTab === 'iap'">
+            <!-- IAP Loading -->
+            <div v-if="iapLoading" class="loading-section">
+              <div class="loading-spinner"></div>
+              <p class="loading-text">Récupération des achats intégrés...</p>
+              <p class="loading-sub">Scraping de l'App Store — cela peut être long</p>
+              <div class="shimmer-bar"><div class="shimmer-fill"></div></div>
             </div>
-          </TransitionGroup>
+
+            <!-- IAP Error -->
+            <div v-else-if="iapError" class="error-card">
+              <span class="error-icon">✕</span>
+              {{ iapError }}
+            </div>
+
+            <!-- IAP Results -->
+            <template v-else-if="iapData">
+              <div class="stats-row">
+                <div class="stat">
+                  <span class="stat-label">Achats intégrés</span>
+                  <span class="stat-value blue">{{ iapData.iapNames.length }}</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-label">Pays avec données</span>
+                  <span class="stat-value green">{{ iapData.results.length }}</span>
+                </div>
+              </div>
+
+              <!-- IAP Selector -->
+              <div v-if="iapData.iapNames.length > 0" class="toolbar">
+                <div class="sort-buttons iap-selector">
+                  <button
+                    v-for="name in iapData.iapNames"
+                    :key="name"
+                    @click="selectedIap = name"
+                    :class="['sort-btn', { active: selectedIap === name }]"
+                  >
+                    {{ name }}
+                  </button>
+                </div>
+                <input
+                  v-model="iapFilterText"
+                  class="filter-input"
+                  placeholder="Filtrer un pays..."
+                />
+              </div>
+
+              <!-- IAP Price Grid -->
+              <TransitionGroup name="list" tag="div" class="price-grid">
+                <div
+                  v-for="(item, i) in filteredIapResults"
+                  :key="item.code"
+                  class="price-card"
+                  :style="{ '--delay': Math.min(i * 15, 500) + 'ms' }"
+                >
+                  <div class="card-left">
+                    <span class="card-flag">{{ item.flag }}</span>
+                    <div>
+                      <div class="card-country">{{ item.name }}</div>
+                      <div class="card-code">{{ item.code }}</div>
+                    </div>
+                  </div>
+                  <div class="card-right">
+                    <div class="card-price">{{ item.formattedPrice }}</div>
+                  </div>
+                </div>
+              </TransitionGroup>
+
+              <!-- No IAP data -->
+              <div v-if="iapData.iapNames.length === 0" class="empty-state">
+                <p>Aucun achat intégré trouvé pour cette application.</p>
+              </div>
+            </template>
+          </template>
         </div>
       </Transition>
 
       <!-- Empty State -->
-      <div v-if="!loading && !data && searched" class="empty-state">
+      <div v-if="!loading && !data && !iapData && searched" class="empty-state">
         <div class="empty-icon">🔍</div>
         <p>Aucun résultat. Vérifie l'ID de l'application.</p>
       </div>
@@ -173,12 +269,25 @@ const data = ref(null)
 const searched = ref(false)
 const sortBy = ref('price-asc')
 const filterText = ref('')
+const activeTab = ref('prices')
+
+// IAP state
+const iapData = ref(null)
+const iapLoading = ref(false)
+const iapError = ref('')
+const iapFilterText = ref('')
+const selectedIap = ref('')
+const iapFetchedForId = ref('')
 
 const sorts = [
   { label: 'Prix ↑', value: 'price-asc' },
   { label: 'Prix ↓', value: 'price-desc' },
   { label: 'A → Z', value: 'name' }
 ]
+
+const currentAppInfo = computed(() => {
+  return data.value?.appInfo || iapData.value?.appInfo || {}
+})
 
 const paidResults = computed(() => data.value?.results.filter(r => r.price > 0) || [])
 const freeCount = computed(() => data.value?.results.filter(r => r.price === 0).length || 0)
@@ -224,6 +333,27 @@ const sortedResults = computed(() => {
   return items
 })
 
+// IAP: filtered results for the selected IAP name
+const filteredIapResults = computed(() => {
+  if (!iapData.value || !selectedIap.value) return []
+  let items = iapData.value.results
+    .map(r => {
+      const iap = r.iaps.find(i => i.name === selectedIap.value)
+      if (!iap) return null
+      return { code: r.code, name: r.name, flag: r.flag, formattedPrice: iap.formattedPrice }
+    })
+    .filter(Boolean)
+
+  if (iapFilterText.value.trim()) {
+    const q = iapFilterText.value.toLowerCase()
+    items = items.filter(r =>
+      r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)
+    )
+  }
+
+  return items
+})
+
 async function search() {
   const id = appId.value.trim().replace(/\D/g, '')
   if (!id) {
@@ -234,7 +364,10 @@ async function search() {
   loading.value = true
   error.value = ''
   data.value = null
+  iapData.value = null
+  iapFetchedForId.value = ''
   searched.value = true
+  activeTab.value = 'prices'
 
   try {
     const res = await $fetch('/api/prices', { params: { id } })
@@ -245,6 +378,32 @@ async function search() {
       : "Erreur lors de la recherche. Réessaie."
   } finally {
     loading.value = false
+  }
+}
+
+async function switchToIap() {
+  activeTab.value = 'iap'
+  const id = appId.value.trim().replace(/\D/g, '')
+
+  // Don't re-fetch if already loaded for this ID
+  if (iapFetchedForId.value === id) return
+  if (!id) return
+
+  iapLoading.value = true
+  iapError.value = ''
+  iapData.value = null
+
+  try {
+    const res = await $fetch('/api/iap', { params: { id } })
+    iapData.value = res
+    iapFetchedForId.value = id
+    if (res.iapNames.length > 0) {
+      selectedIap.value = res.iapNames[0]
+    }
+  } catch (e) {
+    iapError.value = "Impossible de récupérer les achats intégrés. Réessaie."
+  } finally {
+    iapLoading.value = false
   }
 }
 </script>
@@ -533,6 +692,59 @@ async function search() {
 }
 
 .app-link:hover { background: var(--accent-dim); }
+
+/* Tab Bar */
+.tab-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 5px;
+  animation: fadeUp 0.5s ease 0.05s both;
+}
+
+.tab-btn {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tab-btn:hover { color: var(--text); }
+
+.tab-btn.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid var(--accent-glow);
+}
+
+.tab-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* IAP Selector */
+.iap-selector {
+  flex-wrap: wrap;
+}
 
 /* Stats */
 .stats-row {

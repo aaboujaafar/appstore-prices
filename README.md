@@ -16,7 +16,7 @@ Compare les prix des applications App Store dans tous les pays du monde.
 2. Va sur [app.netlify.com](https://app.netlify.com)
 3. Clique "Add new site" → "Import an existing project"
 4. Connecte ton repo GitHub
-5. Les paramètres de build sont déjà configurés dans `netlify.toml`
+5. Les paramètrstoes de build sont déjà configurés dans `netlify.toml`
 6. Clique "Deploy site"
 
 ### Option 2 : Via Netlify CLI
