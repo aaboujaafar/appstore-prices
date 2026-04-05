@@ -17,12 +17,12 @@ interface CountryIapResult {
 function parseIaps(html: string): IapItem[] {
   const iaps: IapItem[] = [];
 
-  // Apple embeds IAP data as JSON in the page with "textPairs" arrays
-  // Format: "textPairs":[["Product Name","$X.XX"],...]
-  // There may be multiple textPairs blocks; we grab all of them
-  const textPairsRegex = /"textPairs":\[((?:\["[^"]*","[^"]*"\](?:,\["[^"]*","[^"]*"\])*))\]/g;
-  let match;
-  while ((match = textPairsRegex.exec(html)) !== null) {
+  // Apple embeds IAP data in an Annotation block titled "In-App Purchases" (or localized)
+  // Format: "title":"In-App Purchases","summary":"...","items":[{"$kind":"AnnotationItem","textPairs":[["Name","Price"],...]}]
+  const sectionRegex = /"title":"(?:In.App Purchases|Achats int[^"]*|Compras dentro de la app[^"]*|In-App-K[^"]*|Acquisti in-app[^"]*|App.?[^"]*[Kk][^"]*)"[^}]*"textPairs":\[((?:\["[^"]*","[^"]*"\](?:,\["[^"]*","[^"]*"\])*))\]/;
+  const match = html.match(sectionRegex);
+
+  if (match) {
     const pairRegex = /\["([^"]+)","([^"]+)"\]/g;
     let pairMatch;
     while ((pairMatch = pairRegex.exec(match[1])) !== null) {
@@ -30,6 +30,21 @@ function parseIaps(html: string): IapItem[] {
         name: pairMatch[1],
         formattedPrice: pairMatch[2].replace(/\u00a0/g, ' ')
       });
+    }
+  }
+
+  // Fallback: if scoped search failed, try first textPairs block in the page
+  if (iaps.length === 0) {
+    const fallback = html.match(/"textPairs":\[((?:\["[^"]*","[^"]*"\](?:,\["[^"]*","[^"]*"\])*))\]/);
+    if (fallback) {
+      const pairRegex = /\["([^"]+)","([^"]+)"\]/g;
+      let pairMatch;
+      while ((pairMatch = pairRegex.exec(fallback[1])) !== null) {
+        iaps.push({
+          name: pairMatch[1],
+          formattedPrice: pairMatch[2].replace(/\u00a0/g, ' ')
+        });
+      }
     }
   }
 

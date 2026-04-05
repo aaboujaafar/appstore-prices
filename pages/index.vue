@@ -278,6 +278,7 @@ const iapError = ref('')
 const iapFilterText = ref('')
 const selectedIap = ref('')
 const iapFetchedForId = ref('')
+const route = useRoute()
 
 const sorts = [
   { label: 'Prix ↑', value: 'price-asc' },
@@ -406,6 +407,26 @@ async function switchToIap() {
     iapLoading.value = false
   }
 }
+
+const parseAppIdFromQuery = () => {
+  const id = route.query.id || route.query.url
+  if (typeof id === 'string') {
+    const match = id.match(/id(\d+)/)
+    return match ? match[1] : null
+  }
+  return null
+}
+
+onMounted(() => {
+  // Check if there's an "id" query param to auto-search
+  console.log('Route query:', route.query)
+  const appIdFromQuery = parseAppIdFromQuery(route.query.url)
+  console.log('Parsed app ID from query:', appIdFromQuery)
+  if (appIdFromQuery) {
+    appId.value = String(appIdFromQuery)
+    search()
+  }
+})
 </script>
 
 <style scoped>
